@@ -82,7 +82,10 @@ jobs:
   # We check the build status and wait for the build to complete successfully. 
   # This is to avoid getting link-checker errors for pages that haven't been deployed yet.
   # (https://github.com/ACCESS-NRI/ACCESS-Hive-Docs/issues/1074)
+  # On 'workflow_dispatch' the RTD build might not exist (e.g. a branch without an open PR),
+  # so this job is skipped and links are checked on the site built locally in 'check-links'.
   check-build-status:
+    if: ${{ github.event_name != 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check build status
@@ -95,7 +98,14 @@ jobs:
   check-links:
     runs-on: ubuntu-latest
     needs: [get-rtd-info, check-build-status]
+    # check-build-status is skipped on workflow_dispatch, so don't require it to have run
+    if: ${{ !cancelled() && !failure() }}
     steps:
+      - name: Warn about local build
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          echo "::warning title=Checking links on a local build::Triggered via workflow_dispatch, so the Read the Docs build status was not checked. Links are checked on a locally built site, and some links may fail because the corresponding pages (e.g. new pages) don't exist online yet."
+
       - name: Checkout repo
         uses: actions/checkout@v5
         with:
@@ -175,7 +185,7 @@ jobs:
         
       - name: Check links with lychee
         id: lychee
-        uses: lycheeverse/lychee-action@8646ba30535128ac92d33dfc9133794bfdd9b411 # Specific commit after version 2.7.0, that includes Summary report message
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           fail: true
           failIfEmpty: true
