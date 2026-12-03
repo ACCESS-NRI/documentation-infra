@@ -74,6 +74,10 @@ basic_auth = ["example.com user:pwd"]
 # Enable the checking of fragments in links.
 include_fragments = true
 
+# Files to check when a link points to a directory (e.g., MkDocs links pages as 'page/#fragment').
+# Without this, directories are treated as having no fragments and links to them fail with "Cannot find fragment".
+index_files = ["index.html"]
+
 #############################  Exclusions  ##########################
 
 # Skip missing input files (default is to error if they don't exist).
@@ -115,6 +119,7 @@ glob_ignore_case = false
 # Exclude paths from getting checked. The values are treated as regular expressions
   exclude_path = [
     "site/fontello",
+    '(^|/)404\.html$', # MkDocs writes root-relative links in 404.html (it can be served at any URL), which lychee cannot resolve. Other pages carry the same links, so nothing goes unchecked.
   ]
 
 # Exclude all private IPs from checking.
