@@ -59,6 +59,8 @@ header = { "accept" = "text/html", "x-custom-header" = "value" }
 # Remap URI matching pattern to different URI.
   remap = [
     "(https://github\\.com/[^#]*)#L[0-9].* $1", # Github lines links
+    "(https://github\\.com/[^#]*)#issuecomment.* $1", # Github issue/PR comment links (anchors rendered by JS)
+    "(https://github\\.com/[^#]*)#diff-.* $1", # Github commit/PR diff links (anchors rendered by JS)
   ]
 
 # Fallback extensions to apply when a URL does not specify one.
