@@ -213,14 +213,14 @@ jobs:
           timeouts=$(get Timeouts)
           unknown=$(get Unknown)
           echo "errors=$errors timeouts=$timeouts unknown=$unknown"
-
-          [ "${timeouts:-0}" -gt 0 ] && echo "::warning title=Link timeouts::$timeouts link(s) timed out"
-          [ "${unknown:-0}" -gt 0 ]  && echo "::warning title=Unknown link status::$unknown link(s) have an unknown status"
-          if [ "${errors:-0}" -gt 0 ]; then
+          [ -n "$errors" ] || { echo "::error::lychee wrote no summary"; exit 1; }
+          [ "${timeouts}" -gt 0 ] && echo "::warning title=Link timeouts::$timeouts link(s) timed out"
+          [ "${unknown}" -gt 0 ]  && echo "::warning title=Unknown link status::$unknown link(s) have an unknown status"
+          if [ "${errors}" -gt 0 ]; then
             echo "::error title=Failed links::$errors link(s) failed"
             exit 1
           fi
-      
+
       - name: Upload lychee report
         uses: actions/upload-artifact@v7
         if: always() && !cancelled() && steps.lychee.conclusion == 'success'
