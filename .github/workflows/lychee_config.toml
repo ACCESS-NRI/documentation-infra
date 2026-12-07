@@ -115,6 +115,7 @@ glob_ignore_case = false
     '^https://gmd\.copernicus\.org\b', # GMD articles often causing "Rejected status code" errors
     '^https://journals\.ametsoc\.org\b', # Articles often causing "Rejected status code" errors
     '^https://tldp\.org\b', # Articles often causing "Rejected status code" errors
+    '^https://climate\.mri-jma\.go\.jp/pub/ocean/JRA55-do\b', # Sometimes drops out
   ]
 
 # Exclude paths from getting checked. The values are treated as regular expressions
