@@ -43,7 +43,14 @@ jobs:
     outputs:
       canonical_url: ${{ steps.set-canonical-url.outputs.canonical_url }}
     steps:
-      - name: Get RTD base URL and versioning scheme
+      # There is no direct way to get the full canonical URL from the ReadTheDocs API,
+      # so we will have to contruct it ourselves.
+      # The canonical URL can be one of the following:
+      # - PR builds: https://<rtd-project-slug>--<pr-num>.org.readthedocs.build/<pr-num>
+      # - non-PR builds:
+      #   - single_version_without_translations: <rtd-base-url>
+      #   - multiple_versions_without_translations: <rtd-base-url>/<version>
+      - name: Get RTD base URL
         id: get-info
         run: |
           # Get RTD project info
@@ -56,6 +63,12 @@ jobs:
           versioning_scheme=$(jq -r '.versioning_scheme' <<< "$rtd_project")
           echo "Versioning scheme: $versioning_scheme"
           echo "versioning_scheme=${versioning_scheme}" >> $GITHUB_OUTPUT
+          # Fail if versioning_scheme is 'multiple_versions_with_translations'
+          if [[ "$versioning_scheme" == "multiple_versions_with_translations" ]]; then
+            echo "::error::The 'multiple_versions_with_translations' versioning scheme is not supported. 
+              Please change versioning scheme in the RTD project settings."
+            exit 1
+          fi
     
       - name: Set READTHEDOCS_CANONICAL_URL
         id: set-canonical-url
@@ -63,18 +76,13 @@ jobs:
           VERSIONING_SCHEME: ${{ steps.get-info.outputs.versioning_scheme }}
           PR_NUM: ${{ github.event.pull_request.number }}
         run: |
-          if [ "$VERSIONING_SCHEME" == 'single_version_without_translations' ]; then
-            version=
-            elif [ "$VERSIONING_SCHEME" == 'multiple_versions_without_translations' ]; then
-            version='${{ env.PR_NUM || github.ref_name }}/'
+          if [ -n '${{ env.PR_NUM }}' ]; then
+            canonical_url="https://${{ inputs.rtd_project }}--${{ env.PR_NUM }}.org.readthedocs.build/"
           else
-            echo "::error::The 'multiple_versions_with_translations' versioning scheme is not supported. 
-              Please change versioning scheme in the RTD project settings."
+            canonical_url="${{ steps.get-info.outputs.base_url }}"
           fi
-          if [ -z '${{ env.PR_NUM }}' ]; then
-            canonical_url="${{ steps.get-info.outputs.base_url }}${version}"
-            else
-            canonical_url="https://${{ inputs.rtd_project }}--${{ env.PR_NUM }}.org.readthedocs.build/${version}"
+          if [ "$VERSIONING_SCHEME" == 'multiple_versions_without_translations' ]; then
+            canonical_url+='${{ env.PR_NUM || github.ref_name }}'
           fi
           echo "Canonical URL: $canonical_url"
           echo "canonical_url=$canonical_url" >> $GITHUB_OUTPUT
@@ -90,7 +98,7 @@ jobs:
     steps:
       - name: Check build status
         id: check-build-status
-        uses: access-nri/documentation-infra/.github/actions/rtd-build-status@v0.3
+        uses: $/.github/actions/rtd-build-status
         with:
           rtd-project: ${{ inputs.rtd_project }}
           commit: ${{ inputs.commit }}
@@ -107,7 +115,7 @@ jobs:
           echo "::warning title=Checking links on a local build::Triggered via workflow_dispatch, so the Read the Docs build status was not checked. Links are checked on a locally built site, and some links may fail because the corresponding pages (e.g. new pages) don't exist online yet."
 
       - name: Checkout repo
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           repository: ${{ inputs.repository }}
           ref: ${{ inputs.commit }}
@@ -150,7 +158,7 @@ jobs:
           echo "python_version=$version" >> $GITHUB_OUTPUT
 
       - name: Python setup
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: '${{ steps.get-python-version.outputs.python_version }}'
           
