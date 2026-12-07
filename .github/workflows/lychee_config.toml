@@ -105,6 +105,7 @@ glob_ignore_case = false
     '^https://www\.education\.gov\.au\b', # AU Gov website - has firewalls that block link-checkers
     '^https://(www\.)?github\.com/ACCESS-NRI/access-cm3-configs\b', # Private Repo
     '^https://(www\.)?github\.com/ACCESS-NRI/UM\b', # Private Repo
+    '^https://(www\.)?github\.com/ACCESS-NRI/access-am3-configs\b', # Private Repo
     '^https://forum\.access-hive\.org\.au/t/model-release-checklist-template\b', # Private Forum Post
     '^https://mermaid\.live\b', # Mermaid live editor
     '^https://modelevaluation\.org\b', # Sometimes has Bad Gateway
@@ -113,6 +114,7 @@ glob_ignore_case = false
     '^https://doi\.org\b', # DOI link for articles often causing "Rejected status code" errors
     '^https://gmd\.copernicus\.org\b', # GMD articles often causing "Rejected status code" errors
     '^https://journals\.ametsoc\.org\b', # Articles often causing "Rejected status code" errors
+    '^https://tldp\.org\b', # Articles often causing "Rejected status code" errors
   ]
 
 # Exclude paths from getting checked. The values are treated as regular expressions
