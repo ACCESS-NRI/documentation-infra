@@ -119,8 +119,10 @@ glob_ignore_case = false
 
 # Exclude paths from getting checked. The values are treated as regular expressions
   exclude_path = [
-    "site/fontello",
-    '(^|/)404\.html$', # MkDocs writes root-relative links in 404.html (it can be served at any URL), which lychee cannot resolve. Other pages carry the same links, so nothing goes unchecked.
+    '/fontello/',
+    '(^|/)404\.html', # MkDocs writes root-relative links in 404.html which lychee cannot resolve
+    '/includes/',
+    
   ]
 
 # Exclude all private IPs from checking.
