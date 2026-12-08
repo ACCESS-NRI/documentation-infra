@@ -45,13 +45,30 @@ jobs:
       canonical_url: ${{ steps.check-build-status.outputs.canonical_url }}
       is_cancelled: ${{ steps.check-build-status.outputs.is_cancelled }}
     steps:
+      # Check out the documentation-infra repository at the same ref this reusable workflow was
+      # called at (e.g. the tag set in the check_links.yml template), so that the script version
+      # matches the workflow version.
+      - name: Check out documentation-infra scripts
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          sparse-checkout: .github/scripts
+          path: ${{ github.workspace }}/__documentation-infra
+          token: ${{ secrets.repo_read_token || github.token }}
+
+      # Look for the RTD build of the commit and wait for it to finish. Outputs the canonical URL
+      # to build the docs with, and whether the build was cancelled.
       - name: Check build status
         id: check-build-status
-        uses: $/.github/actions/rtd-build-status
-        with:
-          rtd-project: ${{ inputs.rtd_project }}
-          commit: ${{ inputs.commit }}
-          token: ${{ secrets.repo_read_token || github.token }}
+        shell: bash -eo pipefail {0}
+        env:
+          RTD_PROJECT: ${{ inputs.rtd_project }}
+          COMMIT: ${{ inputs.commit }}
+          PR_NUM: ${{ github.event.pull_request.number }}
+          POLL_INTERVAL: 20
+          BUILD_TIMEOUT: 900 # 15 minutes
+        run: bash "${{ github.workspace }}/__documentation-infra/.github/scripts/check_build_status.sh"
 
   check-links:
     runs-on: ubuntu-latest
