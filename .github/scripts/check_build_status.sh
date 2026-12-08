@@ -61,7 +61,7 @@ build_id=$(
 
 if [ -z "$build_id" ]; then
   # If no build exists, the link checker runs on a locally-built site
-  warning_message="No build found for RTD project $RTD_PROJECT at commit $COMMIT. Running the link checker on a locally-built site, with its canonical URL set as the default URL. Note some links may fail because the corresponding pages (e.g. new pages) don't exist on the default website yet."
+  warning_message="No build found for RTD project \`$RTD_PROJECT\` at commit \`$COMMIT\`. Running the link checker on a locally-built site, with its canonical URL set as the default URL. Note some links may fail because the corresponding pages (e.g. new pages) don't exist on the default website yet."
   echo "::warning::$warning_message"
   cat >> "$GITHUB_STEP_SUMMARY" <<EOF
 ## Checking links on a local build
@@ -96,7 +96,7 @@ while true; do
       exit 1
       ;;
     cancelled)
-      echo "::warning::Build for project '$RTD_PROJECT' associated to commit $COMMIT was cancelled. No link checking will be performed."
+      echo "::warning::Build for project '$RTD_PROJECT' associated to commit $COMMIT was cancelled. No link checking was be performed."
       is_cancelled=true
       break
       ;;
