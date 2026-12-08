@@ -11,7 +11,15 @@ on:
   push:
     branches:
       - main
+    paths:
+      - 'documentation/**'
+      - '.readthedocs.yaml'
+      - '.github/workflows/check_links.yml'
   pull_request:
+    paths:
+      - 'documentation/**'
+      - '.readthedocs.yaml'
+      - '.github/workflows/check_links.yml'
   workflow_dispatch:
 
 jobs:
