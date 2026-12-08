@@ -12,19 +12,18 @@ inputs:
       The commit SHA that triggered the build.
   token:
     type: string
-    required: false
+    required: true
     description: |
       A GitHub token with read permissions to the ACCESS-NRI/documentation-infra repository.
-
 outputs:
-  url:
+  canonical_url:
     description: |
-      The URL of the hosted version associated with the commit.
-    value: ${{ steps.check-rtd-build.outputs.url }}
-  outcome:
+      The CANONICAL_URL of the hosted version associated with the commit.
+    value: ${{ steps.check-rtd-build.outputs.canonical_url }}
+  is_cancelled:
     description: |
-      Choice between "success", "local" and "cancelled".
-    value: ${{ steps.check-rtd-build.outputs.outcome }}
+      True if the build was cancelled, false otherwise.
+    value: ${{ steps.check-rtd-build.outputs.is_cancelled }}
 runs:
   using: composite
   steps:
@@ -32,15 +31,15 @@ runs:
       uses: actions/checkout@v7
       with:
         repository: ACCESS-NRI/documentation-infra
-        token: ${{ inputs.token || github.token }}
+        token: ${{ inputs.token }}
         path: ${{github.workspace}}/__documentation-infra
 
     - name: Check RTD build status
       id: check-rtd-build
       shell: bash -eo pipefail {0}
       env:
-        NUM_LATEST_BUILDS: 10
         RTD_API_URL: https://readthedocs.org/api/v3
         RTD_PROJECT: ${{ inputs.rtd-project }}
         COMMIT: ${{ inputs.commit }}
-      run: bash ${{github.workspace}}/__documentation-infra/.github/actions/rtd-build-status/check-rtd-build.sh
+        PR_NUM: ${{ github.event.pull_request.number }}
+      run: bash ${{github.workspace}}/__documentation-infra/.github/actions/rtd-build-status/check_build_status.sh
