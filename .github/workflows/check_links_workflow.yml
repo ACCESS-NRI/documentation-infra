@@ -43,6 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       canonical_url: ${{ steps.set-canonical-url.outputs.canonical_url }}
+      base_url: ${{ steps.get-info.outputs.base_url }}
     steps:
       # There is no direct way to get the full canonical URL from the ReadTheDocs API,
       # so we will have to contruct it ourselves.
@@ -218,6 +219,16 @@ jobs:
           [ "${unknown}" -gt 0 ]  && echo "::warning title=Unknown link status::$unknown link(s) have an unknown status"
           if [ "${errors}" -gt 0 ]; then
             echo "::error title=Failed links::$errors link(s) failed"
+            exit 1
+          fi
+
+      # Links to other pages of the same site should be relative, so they work in PR previews
+      - name: Check for absolute links to this site
+        if: ${{ !cancelled() }}
+        run: |
+          host=$(cut -d/ -f3 <<< '${{ needs.get-rtd-info.outputs.base_url }}')
+          if grep -rnF --include='*.md' "](https://$host" "$(dirname '${{ steps.get-mkdocs-config.outputs.mkdocs_yaml }}')"; then
+            echo "::error::Use relative links (e.g. /page/#anchor) for pages on $host"
             exit 1
           fi
 
