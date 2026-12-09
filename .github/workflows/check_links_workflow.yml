@@ -39,82 +39,43 @@ env:
   LYCHEE_OUTPUT: ${{ github.workspace }}/lychee_output.md
 
 jobs:
-  get-rtd-info:
+  check-build-status:
     runs-on: ubuntu-latest
     outputs:
-      canonical_url: ${{ steps.set-canonical-url.outputs.canonical_url }}
+      canonical_url: ${{ steps.check-build-status.outputs.canonical_url }}
+      is_cancelled: ${{ steps.check-build-status.outputs.is_cancelled }}
     steps:
-      # There is no direct way to get the full canonical URL from the ReadTheDocs API,
-      # so we will have to contruct it ourselves.
-      # The canonical URL can be one of the following:
-      # - PR builds: https://<rtd-project-slug>--<pr-num>.org.readthedocs.build/<pr-num>
-      # - non-PR builds:
-      #   - single_version_without_translations: <rtd-base-url>
-      #   - multiple_versions_without_translations: <rtd-base-url>/<version>
-      - name: Get RTD base URL
-        id: get-info
-        run: |
-          # Get RTD project info
-          rtd_project=$(curl -s '${{ env.RTD_API_URL }}projects/${{ inputs.rtd_project }}/')
-          # Get documentation base URL
-          base_url=$(jq -r '.urls.documentation' <<< "$rtd_project")
-          echo "Base URL: $base_url"
-          echo "base_url=${base_url}" >> $GITHUB_OUTPUT
-          # Get URL versioning_scheme
-          versioning_scheme=$(jq -r '.versioning_scheme' <<< "$rtd_project")
-          echo "Versioning scheme: $versioning_scheme"
-          echo "versioning_scheme=${versioning_scheme}" >> $GITHUB_OUTPUT
-          # Fail if versioning_scheme is 'multiple_versions_with_translations'
-          if [[ "$versioning_scheme" == "multiple_versions_with_translations" ]]; then
-            echo "::error::The 'multiple_versions_with_translations' versioning scheme is not supported. 
-              Please change versioning scheme in the RTD project settings."
-            exit 1
-          fi
-    
-      - name: Set READTHEDOCS_CANONICAL_URL
-        id: set-canonical-url
-        env:
-          VERSIONING_SCHEME: ${{ steps.get-info.outputs.versioning_scheme }}
-          PR_NUM: ${{ github.event.pull_request.number }}
-        run: |
-          if [ -n '${{ env.PR_NUM }}' ]; then
-            canonical_url="https://${{ inputs.rtd_project }}--${{ env.PR_NUM }}.org.readthedocs.build/"
-          else
-            canonical_url="${{ steps.get-info.outputs.base_url }}"
-          fi
-          if [ "$VERSIONING_SCHEME" == 'multiple_versions_without_translations' ]; then
-            canonical_url+='${{ env.PR_NUM || github.ref_name }}'
-          fi
-          echo "Canonical URL: $canonical_url"
-          echo "canonical_url=$canonical_url" >> $GITHUB_OUTPUT
+      # Check out the documentation-infra repository at the same ref this reusable workflow was
+      # called at (e.g. the tag set in the check_links.yml template), so that the script version
+      # matches the workflow version.
+      - name: Check out documentation-infra scripts
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          sparse-checkout: .github/scripts
+          path: ${{ github.workspace }}/__documentation-infra
+          token: ${{ secrets.repo_read_token || github.token }}
 
-  # We check the build status and wait for the build to complete successfully. 
-  # This is to avoid getting link-checker errors for pages that haven't been deployed yet.
-  # (https://github.com/ACCESS-NRI/ACCESS-Hive-Docs/issues/1074)
-  # On 'workflow_dispatch' the RTD build might not exist (e.g. a branch without an open PR),
-  # so this job is skipped and links are checked on the site built locally in 'check-links'.
-  check-build-status:
-    if: ${{ github.event_name != 'workflow_dispatch' }}
-    runs-on: ubuntu-latest
-    steps:
+      # Look for the RTD build of the commit and wait for it to finish. Outputs the canonical URL
+      # to build the docs with, and whether the build was cancelled.
       - name: Check build status
         id: check-build-status
-        uses: $/.github/actions/rtd-build-status
-        with:
-          rtd-project: ${{ inputs.rtd_project }}
-          commit: ${{ inputs.commit }}
+        shell: bash -eo pipefail {0}
+        env:
+          RTD_PROJECT: ${{ inputs.rtd_project }}
+          COMMIT: ${{ inputs.commit }}
+          PR_NUM: ${{ github.event.pull_request.number }}
+          POLL_INTERVAL: 20
+          BUILD_TIMEOUT: 900 # 15 minutes
+        run: bash "${{ github.workspace }}/__documentation-infra/.github/scripts/check_build_status.sh"
 
   check-links:
     runs-on: ubuntu-latest
-    needs: [get-rtd-info, check-build-status]
-    # check-build-status is skipped on workflow_dispatch, so don't require it to have run
-    if: ${{ !cancelled() && !failure() }}
+    needs: [check-build-status]
+    # Only run the link checking job if the RTD build was not cancelled
+    if: needs.check-build-status.outputs.is_cancelled != 'true'
     steps:
-      - name: Warn about local build
-        if: ${{ github.event_name == 'workflow_dispatch' }}
-        run: |
-          echo "::warning title=Checking links on a local build::Triggered via workflow_dispatch, so the Read the Docs build status was not checked. Links are checked on a locally built site, and some links may fail because the corresponding pages (e.g. new pages) don't exist online yet."
-
       - name: Checkout repo
         uses: actions/checkout@v7
         with:
@@ -189,7 +150,7 @@ jobs:
 
       - name: Build mkdocs site
         run: |
-          export READTHEDOCS_CANONICAL_URL='${{ needs.get-rtd-info.outputs.canonical_url }}'
+          export READTHEDOCS_CANONICAL_URL='${{ needs.check-build-status.outputs.canonical_url }}'
           mkdocs build --config-file ${{ steps.get-mkdocs-config.outputs.mkdocs_yaml }} -d ${{ env.BUILD_FOLDER }}
         
       - name: Check links with lychee
