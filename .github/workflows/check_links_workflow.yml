@@ -77,13 +77,12 @@ jobs:
           VERSIONING_SCHEME: ${{ steps.get-info.outputs.versioning_scheme }}
           PR_NUM: ${{ github.event.pull_request.number }}
         run: |
+          canonical_url="${{ steps.get-info.outputs.base_url }}"
           if [ -n '${{ env.PR_NUM }}' ]; then
             canonical_url="https://${{ inputs.rtd_project }}--${{ env.PR_NUM }}.org.readthedocs.build/"
-          else
-            canonical_url="${{ steps.get-info.outputs.base_url }}"
-          fi
-          if [ "$VERSIONING_SCHEME" == 'multiple_versions_without_translations' ]; then
-            canonical_url+='${{ env.PR_NUM || github.ref_name }}'
+            if [ "$VERSIONING_SCHEME" == 'multiple_versions_without_translations' ]; then
+              canonical_url+='${{ env.PR_NUM }}'
+            fi
           fi
           echo "Canonical URL: $canonical_url"
           echo "canonical_url=$canonical_url" >> $GITHUB_OUTPUT
